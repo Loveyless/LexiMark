@@ -33,6 +33,18 @@ describe('builtin excluded words', () => {
     }
   })
 
+  it('includes the newly requested default exclusions', () => {
+    for (const word of [
+      'amazing', 'area', 'checking', 'common', 'eating', 'faster', 'finance',
+      'helpful', 'hong', 'hyde', 'ira', 'keeping', 'looking', 'might', 'mohamed',
+      'negative', 'nov', 'pass', 'perfect', 'planning', 'replay', 'security',
+      'seeing', 'similar', 'stuff', 'third', 'thought', 'uncomfortable', 'united',
+      'waking', 'wording', 'yeah',
+    ]) {
+      expect(BUILTIN_EXCLUDED_WORDS).toContain(word)
+    }
+  })
+
   it('does not exclude words the user wants to learn', () => {
     for (const word of [
       'assign', 'attachment', 'debt', 'estimate', 'frequently', 'increasingly',
