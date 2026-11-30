@@ -37,6 +37,10 @@ import { isHostDisabled } from '../src/storage/sites'
 import { currentHost } from '../src/content/dom-utils'
 import { preloadSpeechVoices } from '../src/speech/speak'
 import { normalizeWord } from '../src/dictionary/normalize'
+import {
+  addParagraphSpeechButtons,
+  removeParagraphSpeechButtons,
+} from '../src/content/paragraph-speech'
 import type {
   DictEntry,
   IndexSnapshot,
@@ -70,11 +74,13 @@ export default defineContentScript({
       if (!shouldRun) {
         clearSubtitles()
         removeAllHighlights()
+        removeParagraphSpeechButtons()
         return
       }
       // 设置或词库变了，简单清理后重扫
       clearSubtitles()
       removeAllHighlights()
+      removeParagraphSpeechButtons()
       configureSubtitles(idx.settings)
       runScan(document.body)
     })
@@ -101,11 +107,19 @@ export default defineContentScript({
       const idx = getOrEmpty()
       if (!idx.settings.enabled) return
       if (isHostDisabled(currentHost(), idx.settings.disabledSites)) return
+      const refreshedSpeechBlocks = new Set<Element>()
       for (const n of nodes) {
         if (n.nodeType === Node.TEXT_NODE) {
           observeSubtitles(processTextNode(n as Text, idx))
+          if ((n as Text).parentElement) {
+            addParagraphSpeechButtons(
+              (n as Text).parentElement!,
+              idx.settings,
+              refreshedSpeechBlocks,
+            )
+          }
         } else if (n.nodeType === Node.ELEMENT_NODE) {
-          runScan(n as Element)
+          runScan(n as Element, refreshedSpeechBlocks)
         }
       }
     })
@@ -150,6 +164,7 @@ function applyState(snap: IndexSnapshot) {
   if (!shouldRun) {
     clearSubtitles()
     removeAllHighlights()
+    removeParagraphSpeechButtons()
     return
   }
   configureSubtitles(idx.settings)
@@ -158,9 +173,10 @@ function applyState(snap: IndexSnapshot) {
   runScan(document.body)
 }
 
-function runScan(root: Node) {
+function runScan(root: Node, refreshedSpeechBlocks = new Set<Element>()) {
   const idx = getOrEmpty()
   if (!idx.settings.enabled) return
+  addParagraphSpeechButtons(root, idx.settings, refreshedSpeechBlocks)
   const nodes = collectTextNodes(root, idx.settings.skipCodeBlocks, visited)
   // 分片处理，避免阻塞主线程
   const CHUNK = 80

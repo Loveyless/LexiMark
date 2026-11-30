@@ -40,4 +40,41 @@ describe('startMutationObserver', () => {
     vi.runOnlyPendingTimers()
     expect(onChange).toHaveBeenCalledWith([])
   })
+
+  it('ignores paragraph speech button insertions to prevent observer feedback', () => {
+    vi.useFakeTimers()
+    let handleMutations: ((mutations: MutationRecord[]) => void) | undefined
+
+    class MockMutationObserver {
+      constructor(callback: (mutations: MutationRecord[]) => void) {
+        handleMutations = callback
+      }
+      observe = vi.fn()
+      disconnect = vi.fn()
+    }
+
+    vi.stubGlobal('MutationObserver', MockMutationObserver)
+    vi.stubGlobal('document', { body: {} })
+    vi.stubGlobal('window', {
+      setTimeout: (callback: () => void) => setTimeout(callback, 0),
+      clearTimeout,
+    })
+
+    const onChange = vi.fn()
+    startMutationObserver(onChange)
+    const button = {
+      nodeType: 1,
+      hasAttribute: (name: string) => name === 'data-leximark-paragraph-speak',
+    }
+    handleMutations?.([
+      {
+        type: 'childList',
+        addedNodes: [button] as unknown as NodeList,
+        removedNodes: [] as unknown as NodeList,
+      } as MutationRecord,
+    ])
+
+    vi.runOnlyPendingTimers()
+    expect(onChange).not.toHaveBeenCalled()
+  })
 })

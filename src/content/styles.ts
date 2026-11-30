@@ -40,6 +40,29 @@ html[data-leximark-mode="dashed-underline"] :where(.leximark-hl) {
 html[data-leximark-mode="text-color"]:not([data-leximark-preserve-text-color="true"]) :where(.leximark-hl) {
   color: var(--leximark-color);
 }
+
+:where(.leximark-paragraph-speak) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-inline: 0.2em;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85em;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+:where(.leximark-paragraph-speak):hover,
+:where(.leximark-paragraph-speak):focus-visible {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
 `
 
 let injected = false

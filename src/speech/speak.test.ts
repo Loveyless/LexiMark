@@ -202,4 +202,50 @@ describe('speak', () => {
     speech.finishLast()
     await expect(retry).resolves.toBe('spoken')
   })
+
+  it('speaks a sentence queue in order with a pause between sentences', async () => {
+    vi.useFakeTimers()
+    const speech = installSpeechMock()
+    const { speakSentencesAndWait } = await import('./speak')
+    const playback = speakSentencesAndWait(['First sentence.', 'Second sentence.'], {
+      speakLang: 'en-US',
+      speakRate: 0.9,
+      speakVoiceURI: '',
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(speech.spoken.map(({ text }) => text)).toEqual(['First sentence.'])
+    speech.finishLast()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(speech.spoken).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(420)
+    expect(speech.spoken.map(({ text }) => text)).toEqual(['First sentence.', 'Second sentence.'])
+    speech.finishLast()
+    await expect(playback).resolves.toBe('spoken')
+  })
+
+  it('cancels a sentence queue immediately, including during the pause', async () => {
+    vi.useFakeTimers()
+    const speech = installSpeechMock()
+    const { speakSentencesAndWait, stopSpeech } = await import('./speak')
+    const playback = speakSentencesAndWait(['First sentence.', 'Second sentence.'], {
+      speakLang: 'en-US',
+      speakRate: 0.9,
+      speakVoiceURI: '',
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    speech.finishLast()
+    await Promise.resolve()
+    await Promise.resolve()
+    stopSpeech()
+
+    await expect(playback).resolves.toBe('canceled')
+    await vi.advanceTimersByTimeAsync(420)
+    expect(speech.spoken).toHaveLength(1)
+  })
 })

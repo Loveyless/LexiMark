@@ -1,5 +1,5 @@
 import { isWrapping } from './highlighter'
-import { SCAN_DEBOUNCE_MS } from '../shared/constants'
+import { PARAGRAPH_SPEAK_BUTTON_ATTR, SCAN_DEBOUNCE_MS } from '../shared/constants'
 
 /**
  * 监听 DOM 变化触发增量扫描。
@@ -27,6 +27,7 @@ export function startMutationObserver(onChange: (nodes: Node[]) => void): () => 
   const observer = new MutationObserver((mutations) => {
     if (isWrapping()) return
     for (const m of mutations) {
+      if (isOnlyParagraphButtons(m)) continue
       hasMutation = true
       if (m.type === 'characterData') {
         const t = m.target as Text
@@ -54,4 +55,14 @@ export function startMutationObserver(onChange: (nodes: Node[]) => void): () => 
       timer = null
     }
   }
+}
+
+function isOnlyParagraphButtons(mutation: MutationRecord): boolean {
+  if (mutation.type !== 'childList') return false
+  const changed = [...Array.from(mutation.addedNodes), ...Array.from(mutation.removedNodes)]
+  return changed.length > 0 && changed.every((node) =>
+    node.nodeType === 1
+      ? (node as Element).hasAttribute(PARAGRAPH_SPEAK_BUTTON_ATTR)
+      : node.parentElement?.hasAttribute(PARAGRAPH_SPEAK_BUTTON_ATTR) ?? false,
+  )
 }

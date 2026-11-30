@@ -10,6 +10,8 @@ let voicesCache: SpeechSynthesisVoice[] = []
 let voicesBound = false
 let speakRequestId = 0
 let activeSpeechFinish: ((result: SpeakResult) => void) | null = null
+let activeRequestCancel: (() => void) | null = null
+const SENTENCE_PAUSE_MS = 420
 
 function getVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !window.speechSynthesis) return []
@@ -110,68 +112,113 @@ export function speakAndWait(
   settings: Pick<Settings, 'speakLang' | 'speakRate' | 'speakVoiceURI'>,
   force = false,
 ): Promise<SpeakResult> {
-  return speakAsync(word, settings, force)
+  return speakAsync([word], settings, force, 0)
+}
+
+export function speakSentencesAndWait(
+  sentences: readonly string[],
+  settings: Pick<Settings, 'speakLang' | 'speakRate' | 'speakVoiceURI'>,
+): Promise<SpeakResult> {
+  return speakAsync(sentences, settings, true, SENTENCE_PAUSE_MS)
+}
+
+export function stopSpeech(): void {
+  cancelCurrentSpeech()
 }
 
 async function speakAsync(
-  word: string,
+  parts: readonly string[],
   settings: Pick<Settings, 'speakLang' | 'speakRate' | 'speakVoiceURI'>,
   force: boolean,
+  pauseMs: number,
 ): Promise<SpeakResult> {
-  if (!word) return 'skipped'
+  const texts = parts.map((part) => part.trim()).filter(Boolean)
+  if (texts.length === 0) return 'skipped'
   if (typeof window === 'undefined' || !window.speechSynthesis) return 'skipped'
-  const key = word.toLowerCase()
-  const now = Date.now()
   if (!force) {
+    const now = Date.now()
+    if (texts.length !== 1) return 'skipped'
+    const key = texts[0]!.toLowerCase()
     const last = lastSpoken.get(key) ?? 0
     if (now - last < SPEECH_REPEAT_MS) return 'skipped'
   }
+  cancelCurrentSpeech()
   const requestId = ++speakRequestId
-  try {
-    finishActiveSpeech('canceled')
+  return new Promise<SpeakResult>((resolve) => {
+    let done = false
+    const finishRequest = (result: SpeakResult) => {
+      if (done) return
+      done = true
+      if (activeRequestCancel === cancelRequest) activeRequestCancel = null
+      resolve(result)
+    }
+    const cancelRequest = () => finishRequest('canceled')
+    activeRequestCancel = cancelRequest
+
+    void (async () => {
+      const voice = await waitForSelectedVoice(settings.speakVoiceURI ?? '')
+      if (requestId !== speakRequestId) return finishRequest('canceled')
+      if (!force) lastSpoken.set(texts[0]!.toLowerCase(), Date.now())
+      for (let index = 0; index < texts.length; index++) {
+        if (requestId !== speakRequestId) return finishRequest('canceled')
+        const result = await speakUtterance(texts[index]!, settings, voice)
+        if (result !== 'spoken') return finishRequest(result)
+        if (index < texts.length - 1) {
+          await new Promise<void>((resume) => window.setTimeout(resume, pauseMs))
+        }
+      }
+      finishRequest('spoken')
+    })().catch(() => finishRequest('error'))
+  })
+}
+
+function speakUtterance(
+  text: string,
+  settings: Pick<Settings, 'speakLang' | 'speakRate'>,
+  voice: SpeechSynthesisVoice | undefined,
+): Promise<SpeakResult> {
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = settings.speakLang ?? 'en-US'
+  const rate = typeof settings.speakRate === 'number' ? settings.speakRate : 0.9
+  u.rate = Math.min(Math.max(rate, 0.5), 1.5)
+  if (voice) u.voice = voice
+
+  return new Promise<SpeakResult>((resolve) => {
+    let done = false
+    const finish = (result: SpeakResult) => {
+      if (done) return
+      done = true
+      u.onend = null
+      u.onerror = null
+      if (activeSpeechFinish === finish) activeSpeechFinish = null
+      resolve(result)
+    }
+    activeSpeechFinish = finish
+    u.onend = () => finish('spoken')
+    u.onerror = () => finish('error')
+    try {
+      window.speechSynthesis.speak(u)
+    } catch (e) {
+      console.warn('[LexiMark] speak failed:', e)
+      finish('error')
+    }
+  })
+}
+
+function cancelCurrentSpeech(): void {
+  speakRequestId++
+  const cancelRequest = activeRequestCancel
+  activeRequestCancel = null
+  cancelRequest?.()
+  finishActiveSpeech('canceled')
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
     window.speechSynthesis.cancel()
-    const voice = await waitForSelectedVoice(settings.speakVoiceURI ?? '')
-    if (requestId !== speakRequestId) return 'canceled'
-    lastSpoken.set(key, Date.now())
-    const u = new SpeechSynthesisUtterance(word)
-    const lang = settings.speakLang ?? 'en-US'
-    u.lang = lang
-    const rate = typeof settings.speakRate === 'number' ? settings.speakRate : 0.9
-    u.rate = Math.min(Math.max(rate, 0.5), 1.5)
-    if (voice) u.voice = voice
-    return await new Promise<SpeakResult>((resolve) => {
-      let done = false
-      const finish = (result: SpeakResult) => {
-        if (done) return
-        done = true
-        u.onend = null
-        u.onerror = null
-        if (activeSpeechFinish === finish) activeSpeechFinish = null
-        resolve(result)
-      }
-      activeSpeechFinish = finish
-      u.onend = () => finish('spoken')
-      u.onerror = () => finish('error')
-      try {
-        window.speechSynthesis.speak(u)
-      } catch (e) {
-        console.warn('[LexiMark] speak failed:', e)
-        finish('error')
-      }
-    })
-  } catch (e) {
-    console.warn('[LexiMark] speak failed:', e)
-    return 'error'
   }
 }
 
 export function clearSpeechCache(): void {
   lastSpoken.clear()
-  speakRequestId++
-  finishActiveSpeech('canceled')
-  if (typeof window !== 'undefined' && window.speechSynthesis) {
-    window.speechSynthesis.cancel()
-  }
+  cancelCurrentSpeech()
 }
 
 function finishActiveSpeech(result: SpeakResult): void {
