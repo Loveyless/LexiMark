@@ -38,8 +38,9 @@ import { currentHost } from '../src/content/dom-utils'
 import { preloadSpeechVoices } from '../src/speech/speak'
 import { normalizeWord } from '../src/dictionary/normalize'
 import {
-  addParagraphSpeechButtons,
-  removeParagraphSpeechButtons,
+  cleanupDisconnectedParagraphSpeech,
+  configureParagraphSpeech,
+  disableParagraphSpeech,
 } from '../src/content/paragraph-speech'
 import type {
   DictEntry,
@@ -74,14 +75,18 @@ export default defineContentScript({
       if (!shouldRun) {
         clearSubtitles()
         removeAllHighlights()
-        removeParagraphSpeechButtons()
+        disableParagraphSpeech()
         return
       }
       // 设置或词库变了，简单清理后重扫
       clearSubtitles()
       removeAllHighlights()
-      removeParagraphSpeechButtons()
       configureSubtitles(idx.settings)
+      if (isPageMostlyEnglish(idx.settings.skipCodeBlocks)) {
+        configureParagraphSpeech(idx.settings)
+      } else {
+        disableParagraphSpeech()
+      }
       runScan(document.body)
     })
 
@@ -104,22 +109,15 @@ export default defineContentScript({
     setupHoverListener()
     startMutationObserver((nodes) => {
       cleanupDisconnectedSubtitles()
+      cleanupDisconnectedParagraphSpeech()
       const idx = getOrEmpty()
       if (!idx.settings.enabled) return
       if (isHostDisabled(currentHost(), idx.settings.disabledSites)) return
-      const refreshedSpeechBlocks = new Set<Element>()
       for (const n of nodes) {
         if (n.nodeType === Node.TEXT_NODE) {
           observeSubtitles(processTextNode(n as Text, idx))
-          if ((n as Text).parentElement) {
-            addParagraphSpeechButtons(
-              (n as Text).parentElement!,
-              idx.settings,
-              refreshedSpeechBlocks,
-            )
-          }
         } else if (n.nodeType === Node.ELEMENT_NODE) {
-          runScan(n as Element, refreshedSpeechBlocks)
+          runScan(n as Element)
         }
       }
     })
@@ -164,19 +162,22 @@ function applyState(snap: IndexSnapshot) {
   if (!shouldRun) {
     clearSubtitles()
     removeAllHighlights()
-    removeParagraphSpeechButtons()
+    disableParagraphSpeech()
     return
   }
   configureSubtitles(idx.settings)
-  if (!isPageMostlyEnglish(idx.settings.skipCodeBlocks)) return
+  if (!isPageMostlyEnglish(idx.settings.skipCodeBlocks)) {
+    disableParagraphSpeech()
+    return
+  }
+  configureParagraphSpeech(idx.settings)
   // 首次扫描
   runScan(document.body)
 }
 
-function runScan(root: Node, refreshedSpeechBlocks = new Set<Element>()) {
+function runScan(root: Node) {
   const idx = getOrEmpty()
   if (!idx.settings.enabled) return
-  addParagraphSpeechButtons(root, idx.settings, refreshedSpeechBlocks)
   const nodes = collectTextNodes(root, idx.settings.skipCodeBlocks, visited)
   // 分片处理，避免阻塞主线程
   const CHUNK = 80

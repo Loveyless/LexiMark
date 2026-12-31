@@ -119,6 +119,9 @@ function normalizeSettings(settings: Partial<Settings>): Settings {
   merged.preserveTextColor = typeof settings.preserveTextColor === 'boolean'
     ? settings.preserveTextColor
     : defaultSettings.preserveTextColor
+  merged.showParagraphSpeakButton = typeof settings.showParagraphSpeakButton === 'boolean'
+    ? settings.showParagraphSpeakButton
+    : defaultSettings.showParagraphSpeakButton
   const subtitlePosition = (settings as { subtitlePosition?: unknown }).subtitlePosition
   merged.subtitlePosition = subtitlePosition === 'above' || subtitlePosition === 'below'
     ? subtitlePosition

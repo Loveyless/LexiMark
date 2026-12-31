@@ -17,6 +17,7 @@ export const defaultSettings: Settings = {
   subtitleFontSize: 10,
   subtitleGap: -4,
   autoSpeakOnHover: true,
+  showParagraphSpeakButton: true,
   speakLang: 'en-US',
   speakRate: 0.9,
   speakVoiceURI: '',
@@ -105,7 +106,6 @@ export const MAX_TOKENS_PER_PAGE = 50_000
 export const HIGHLIGHT_CLASS = 'leximark-hl'
 export const HIGHLIGHT_PROCESSED_ATTR = 'data-leximark-processed'
 export const HIGHLIGHT_WORD_ATTR = 'data-word'
-export const PARAGRAPH_SPEAK_BUTTON_ATTR = 'data-leximark-paragraph-speak'
 export const SPEECH_REPEAT_MS = 3000
 export const SCAN_DEBOUNCE_MS = 250
 

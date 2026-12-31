@@ -22,6 +22,7 @@ export type Settings = {
   subtitleFontSize: number
   subtitleGap: number
   autoSpeakOnHover: boolean
+  showParagraphSpeakButton: boolean
   speakLang: SpeakLang
   speakRate: number
   /** 指定 SpeechSynthesisVoice.voiceURI；空串表示用浏览器默认 voice。 */

@@ -90,6 +90,17 @@ export default function App() {
           />
         </Row>
 
+        <Row
+          label="段落朗读按钮"
+          desc={settings.showParagraphSpeakButton ? '悬停段落时显示悬浮按钮' : '已隐藏'}
+        >
+          <Switch
+            checked={settings.showParagraphSpeakButton}
+            onChange={(showParagraphSpeakButton) => update({ showParagraphSpeakButton })}
+            label="段落朗读按钮"
+          />
+        </Row>
+
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-0.5 text-[10px] font-medium text-stone-500 dark:text-stone-400">
           <span className="text-stone-400 dark:text-stone-500">当前</span>
           <span>{settings.userLevel}</span>

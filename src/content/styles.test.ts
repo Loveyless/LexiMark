@@ -34,5 +34,6 @@ describe('applyHighlightStyle', () => {
     expect(HIGHLIGHT_CSS).toContain(
       'data-leximark-mode="text-color"]:not([data-leximark-preserve-text-color="true"])',
     )
+    expect(HIGHLIGHT_CSS).not.toContain('leximark-paragraph-speak')
   })
 })

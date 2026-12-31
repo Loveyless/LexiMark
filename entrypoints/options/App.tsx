@@ -181,6 +181,15 @@ export default function App() {
                 onChange={(autoSpeakOnHover) => update({ autoSpeakOnHover })}
               />
               <div className="h-px bg-stone-100 dark:bg-stone-800" />
+              <ToggleRow
+                label="段落朗读按钮"
+                description="悬停英文段落时在段旁悬浮显示朗读按钮，点击可按句朗读整段。"
+                checked={settings.showParagraphSpeakButton}
+                onChange={(showParagraphSpeakButton) =>
+                  update({ showParagraphSpeakButton })
+                }
+              />
+              <div className="h-px bg-stone-100 dark:bg-stone-800" />
               <VoicePicker
                 value={settings.speakVoiceURI}
                 onChange={(speakVoiceURI) => update({ speakVoiceURI })}

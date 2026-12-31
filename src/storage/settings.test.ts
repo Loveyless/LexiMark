@@ -26,6 +26,7 @@ describe('subtitle settings', () => {
     expect(settings.subtitlePosition).toBe('below')
     expect(settings.subtitleFontSize).toBe(10)
     expect(settings.subtitleGap).toBe(-4)
+    expect(settings.showParagraphSpeakButton).toBe(true)
 
     mockStoredSettings({
       enabled: true,
@@ -81,5 +82,13 @@ describe('subtitle settings', () => {
     const settings = await getSettings()
 
     expect(settings.preserveTextColor).toBe(true)
+  })
+
+  it('normalizes the paragraph speak button toggle with a true default', async () => {
+    mockStoredSettings({ showParagraphSpeakButton: false })
+    expect((await getSettings()).showParagraphSpeakButton).toBe(false)
+
+    mockStoredSettings({ showParagraphSpeakButton: 'invalid' })
+    expect((await getSettings()).showParagraphSpeakButton).toBe(true)
   })
 })
